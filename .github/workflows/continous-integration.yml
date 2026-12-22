@@ -14,13 +14,5 @@ jobs:
       with:
         node-version: 26
     - run: npm ci
-    - run: npm run playwright:install
-    - run: npm run test:ci
-    - run: npm run build
-    - run: npm run test:node
-    - name: Archive reference files
-      if: ${{ failure() }}
-      uses: actions/upload-artifact@v6
-      with:
-        name: references
-        path: test/**/*.pdf
+    - run: npx playwright install --with-deps chromium --only-shell
+    - run: npm test

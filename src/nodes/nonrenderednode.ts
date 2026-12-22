@@ -1,19 +1,17 @@
-import { SvgNode } from './svgnode'
-import { Context } from '../context/context'
-import { Rect } from '../utils/geometry'
-import { Matrix } from 'jspdf'
+import { SvgNode } from "./svgnode";
+import { Context } from "../context/context";
+import { Rect } from "../utils/geometry";
+import type { Matrix } from "@moritzloewenstein/jspdf";
 
 export abstract class NonRenderedNode extends SvgNode {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   render(parentContext: Context): Promise<void> {
-    return Promise.resolve()
+    return Promise.resolve();
   }
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   protected getBoundingBoxCore(context: Context): Rect {
-    return []
+    return [];
   }
   protected computeNodeTransformCore(context: Context): Matrix {
-    return context.pdf.unitMatrix
+    return context.pdf.unitMatrix;
   }
-  abstract apply(context: Context): Promise<void>
+  abstract apply(context: Context): Promise<void>;
 }

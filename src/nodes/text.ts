@@ -1,8 +1,8 @@
-import { Context } from '../context/context'
-import { TextChunk } from '../textchunk'
-import { defaultBoundingBox } from '../utils/bbox'
-import { mapAlignmentBaseline, toPixels } from '../utils/misc'
-import { getAttribute, nodeIs, svgNodeAndChildrenVisible } from '../utils/node'
+import { Context } from "../context/context";
+import { TextChunk } from "../textchunk";
+import { defaultBoundingBox } from "../utils/bbox";
+import { mapAlignmentBaseline, toPixels } from "../utils/misc";
+import { getAttribute, nodeIs, svgNodeAndChildrenVisible } from "../utils/node";
 import {
   consolidateSpaces,
   getTextRenderingMode,
@@ -10,178 +10,198 @@ import {
   replaceTabsBySpace,
   transformText,
   transformXmlSpace,
-  trimLeft
-} from '../utils/text'
-import { GraphicsNode } from './graphicsnode'
-import { Rect } from '../utils/geometry'
-import { Matrix } from 'jspdf'
-import { SvgNode } from './svgnode'
-import { parseAttributes } from '../applyparseattributes'
+  trimLeft,
+} from "../utils/text";
+import { GraphicsNode } from "./graphicsnode";
+import { Rect } from "../utils/geometry";
+import type { Matrix } from "@moritzloewenstein/jspdf";
+import { SvgNode } from "./svgnode";
+import { parseAttributes } from "../applyparseattributes";
 
 interface TrimInfo {
-  prevText: string
-  prevContext: Context
+  prevText: string;
+  prevContext: Context;
 }
 
 export class TextNode extends GraphicsNode {
-  private boundingBox: number[] = []
+  private boundingBox: number[] = [];
   private processTSpans(
     textNode: SvgNode,
     node: Element,
     context: Context,
-    textChunks: { type: 'x' | 'y' | ''; chunk: TextChunk }[],
+    textChunks: { type: "x" | "y" | ""; chunk: TextChunk }[],
     currentTextSegment: TextChunk,
-    trimInfo: TrimInfo
+    trimInfo: TrimInfo,
   ): boolean {
-    const pdfFontSize = context.pdf.getFontSize()
+    const pdfFontSize = context.pdf.getFontSize();
     const shouldPreserve =
-      context.attributeState.xmlSpace === 'preserve' || context.attributeState.whiteSpace === 'pre'
+      context.attributeState.xmlSpace === "preserve" ||
+      context.attributeState.whiteSpace === "pre";
     let firstText = true,
-      initialSpace = false
+      initialSpace = false;
 
     for (let i = 0; i < node.childNodes.length; i++) {
-      const childNode = node.childNodes[i] as Element
+      const childNode = node.childNodes[i] as Element;
       if (!childNode.textContent) {
-        continue
+        continue;
       }
 
-      const textContent = childNode.textContent
+      const textContent = childNode.textContent;
 
-      if (childNode.nodeName === '#text') {
-        let trimmedText = removeNewlines(textContent)
-        trimmedText = replaceTabsBySpace(trimmedText)
+      if (childNode.nodeName === "#text") {
+        let trimmedText = removeNewlines(textContent);
+        trimmedText = replaceTabsBySpace(trimmedText);
 
         if (!shouldPreserve) {
-          trimmedText = consolidateSpaces(trimmedText)
+          trimmedText = consolidateSpaces(trimmedText);
           // If first text in tspan and starts with a space
           if (firstText && trimmedText.match(/^[ \t\r\n]/)) {
-            initialSpace = true
+            initialSpace = true;
           }
           // No longer the first text if we've found a letter
           if (trimmedText.match(/[^ \t\r\n]/)) {
-            firstText = false
+            firstText = false;
           }
           // Consolidate spaces across different children
           if (trimInfo.prevText.match(/[ \t\r\n]$/)) {
-            trimmedText = trimLeft(trimmedText)
+            trimmedText = trimLeft(trimmedText);
           }
         }
 
-        const transformedText = transformText(node, trimmedText, context)
-        currentTextSegment.add(node, transformedText, context)
-        trimInfo.prevText = textContent
-        trimInfo.prevContext = context
-      } else if (nodeIs(childNode, 'title')) {
+        const transformedText = transformText(node, trimmedText, context);
+        currentTextSegment.add(node, transformedText, context);
+        trimInfo.prevText = textContent;
+        trimInfo.prevContext = context;
+      } else if (nodeIs(childNode, "title")) {
         // ignore <title> elements
-      } else if (nodeIs(childNode, 'tspan')) {
-        const tSpan = childNode
+      } else if (nodeIs(childNode, "tspan")) {
+        const tSpan = childNode;
 
-        const tSpanAbsX = tSpan.getAttribute('x')
+        const tSpanAbsX = tSpan.getAttribute("x");
         if (tSpanAbsX !== null) {
-          const x = toPixels(tSpanAbsX, pdfFontSize)
+          const x = toPixels(tSpanAbsX, pdfFontSize);
 
           currentTextSegment = new TextChunk(
             this,
-            getAttribute(tSpan, context.styleSheets, 'text-anchor') ||
+            getAttribute(tSpan, context.styleSheets, "text-anchor") ||
               context.attributeState.textAnchor,
             x,
-            0
-          )
-          textChunks.push({ type: 'y', chunk: currentTextSegment })
+            0,
+          );
+          textChunks.push({ type: "y", chunk: currentTextSegment });
         }
 
-        const tSpanAbsY = tSpan.getAttribute('y')
+        const tSpanAbsY = tSpan.getAttribute("y");
         if (tSpanAbsY !== null) {
-          const y = toPixels(tSpanAbsY, pdfFontSize)
+          const y = toPixels(tSpanAbsY, pdfFontSize);
 
           currentTextSegment = new TextChunk(
             this,
-            getAttribute(tSpan, context.styleSheets, 'text-anchor') ||
+            getAttribute(tSpan, context.styleSheets, "text-anchor") ||
               context.attributeState.textAnchor,
             0,
-            y
-          )
-          textChunks.push({ type: 'x', chunk: currentTextSegment })
+            y,
+          );
+          textChunks.push({ type: "x", chunk: currentTextSegment });
         }
 
-        const childContext = context.clone()
-        parseAttributes(childContext, textNode, tSpan)
+        const childContext = context.clone();
+        parseAttributes(childContext, textNode, tSpan);
 
-        this.processTSpans(textNode, tSpan, childContext, textChunks, currentTextSegment, trimInfo)
+        this.processTSpans(
+          textNode,
+          tSpan,
+          childContext,
+          textChunks,
+          currentTextSegment,
+          trimInfo,
+        );
       }
     }
 
-    return initialSpace
+    return initialSpace;
   }
 
   protected async renderCore(context: Context): Promise<void> {
-    context.pdf.saveGraphicsState()
-
-    let xOffset = 0
-    let charSpace = 0
+    let xOffset = 0;
+    let charSpace = 0;
     // If string starts with XML whitespace then for charSpace calculations
     // need to treat it as if it contains one extra character
-    let lengthAdjustment = 1
+    let lengthAdjustment = 1;
 
-    const pdfFontSize = context.pdf.getFontSize()
-    const textX = toPixels(this.element.getAttribute('x'), pdfFontSize)
-    const textY = toPixels(this.element.getAttribute('y'), pdfFontSize)
+    const pdfFontSize = context.pdf.getFontSize();
+    const textX = toPixels(this.element.getAttribute("x"), pdfFontSize);
+    const textY = toPixels(this.element.getAttribute("y"), pdfFontSize);
 
-    const dx = toPixels(this.element.getAttribute('dx'), pdfFontSize)
-    const dy = toPixels(this.element.getAttribute('dy'), pdfFontSize)
+    const dx = toPixels(this.element.getAttribute("dx"), pdfFontSize);
+    const dy = toPixels(this.element.getAttribute("dy"), pdfFontSize);
 
-    const textLength = parseFloat(this.element.getAttribute('textLength') || '0')
+    const textLength = parseFloat(
+      this.element.getAttribute("textLength") || "0",
+    );
 
-    const visibility = context.attributeState.visibility
+    const visibility = context.attributeState.visibility;
     // when there are no tspans draw the text directly
-    const tSpanCount = this.element.childElementCount
+    const tSpanCount = this.element.childElementCount;
     if (tSpanCount === 0) {
-      const textContent = this.element.textContent || ''
-      const trimmedText = transformXmlSpace(textContent, context.attributeState)
-      const transformedText = transformText(this.element, trimmedText, context)
-      xOffset = context.textMeasure.getTextOffset(transformedText, context.attributeState)
+      const textContent = this.element.textContent || "";
+      const trimmedText = transformXmlSpace(
+        textContent,
+        context.attributeState,
+      );
+      const transformedText = transformText(this.element, trimmedText, context);
+      xOffset = context.textMeasure.getTextOffset(
+        transformedText,
+        context.attributeState,
+      );
 
       if (textLength > 0) {
         const defaultSize = context.textMeasure.measureTextWidth(
           transformedText,
-          context.attributeState
-        )
+          context.attributeState,
+        );
         const shouldPreserve =
-          context.attributeState.xmlSpace === 'preserve' ||
-          context.attributeState.whiteSpace === 'pre'
+          context.attributeState.xmlSpace === "preserve" ||
+          context.attributeState.whiteSpace === "pre";
         if (!shouldPreserve && textContent.match(/^[ \t\r\n]/)) {
-          lengthAdjustment = 0
+          lengthAdjustment = 0;
         }
-        charSpace = (textLength - defaultSize) / (transformedText.length - lengthAdjustment) || 0
+        charSpace =
+          (textLength - defaultSize) /
+            (transformedText.length - lengthAdjustment) || 0;
       }
 
-      if (visibility === 'visible') {
-        const alignmentBaseline = context.attributeState.alignmentBaseline
-        const textRenderingMode = getTextRenderingMode(context.attributeState)
+      if (visibility === "visible") {
+        const alignmentBaseline = context.attributeState.alignmentBaseline;
+        const textRenderingMode = getTextRenderingMode(context.attributeState);
         context.pdf.text(transformedText, textX + dx - xOffset, textY + dy, {
           baseline: mapAlignmentBaseline(alignmentBaseline),
           angle: context.transform,
-          renderingMode: textRenderingMode === 'fill' ? void 0 : textRenderingMode,
-          charSpace: charSpace === 0 ? void 0 : charSpace
-        })
-        const textBottom = textY + dy + 0.1 * pdfFontSize
+          renderingMode:
+            textRenderingMode === "fill" ? void 0 : textRenderingMode,
+          charSpace: charSpace === 0 ? void 0 : charSpace,
+        });
+        const textBottom = textY + dy + 0.1 * pdfFontSize;
         this.boundingBox = [
           textX + dx - xOffset,
           textBottom - pdfFontSize,
-          context.textMeasure.measureTextWidth(transformedText, context.attributeState),
-          pdfFontSize
-        ]
+          context.textMeasure.measureTextWidth(
+            transformedText,
+            context.attributeState,
+          ),
+          pdfFontSize,
+        ];
       }
     } else {
       // otherwise loop over tspans and position each relative to the previous one
-      const textChunks: { type: 'x' | 'y' | ''; chunk: TextChunk }[] = []
+      const textChunks: { type: "x" | "y" | ""; chunk: TextChunk }[] = [];
       const currentTextSegment = new TextChunk(
         this,
         context.attributeState.textAnchor,
         textX + dx,
-        textY + dy
-      )
-      textChunks.push({ type: '', chunk: currentTextSegment })
+        textY + dy,
+      );
+      textChunks.push({ type: "", chunk: currentTextSegment });
 
       const initialSpace = this.processTSpans(
         this,
@@ -190,62 +210,61 @@ export class TextNode extends GraphicsNode {
         textChunks,
         currentTextSegment,
         // Set prevText to ' ' so any spaces on left of <text> are trimmed
-        { prevText: ' ', prevContext: context }
-      )
+        { prevText: " ", prevContext: context },
+      );
 
-      lengthAdjustment = initialSpace ? 0 : 1
+      lengthAdjustment = initialSpace ? 0 : 1;
 
       // Right trim the chunks (if required)
-      let trimRight = true
+      let trimRight = true;
       for (let r = textChunks.length - 1; r >= 0; r--) {
         if (trimRight) {
-          trimRight = textChunks[r].chunk.rightTrimText()
+          trimRight = textChunks[r].chunk.rightTrimText();
         }
       }
 
       if (textLength > 0) {
         // Calculate the total 'default' width of this text element
-        let totalDefaultWidth = 0
-        let totalLength = 0
+        let totalDefaultWidth = 0;
+        let totalLength = 0;
         textChunks.forEach(({ chunk }) => {
-          chunk.measureText(context)
+          chunk.measureText(context);
           chunk.textMeasures.forEach(({ width, length }) => {
-            totalDefaultWidth += width
-            totalLength += length
-          })
-        })
+            totalDefaultWidth += width;
+            totalLength += length;
+          });
+        });
 
-        charSpace = (textLength - totalDefaultWidth) / (totalLength - lengthAdjustment)
+        charSpace =
+          (textLength - totalDefaultWidth) / (totalLength - lengthAdjustment);
       }
 
       // Put the textchunks
       textChunks.reduce(
         (lastPositions, { type, chunk }) => {
-          if (type === 'x') {
-            chunk.setX(lastPositions[0])
-          } else if (type === 'y') {
-            chunk.setY(lastPositions[1])
+          if (type === "x") {
+            chunk.setX(lastPositions[0]);
+          } else if (type === "y") {
+            chunk.setY(lastPositions[1]);
           }
-          return chunk.put(context, charSpace)
+          return chunk.put(context, charSpace);
         },
-        [0, 0]
-      )
+        [0, 0],
+      );
     }
-
-    context.pdf.restoreGraphicsState()
   }
 
   isVisible(parentVisible: boolean, context: Context): boolean {
-    return svgNodeAndChildrenVisible(this, parentVisible, context)
+    return svgNodeAndChildrenVisible(this, parentVisible, context);
   }
 
   protected getBoundingBoxCore(context: Context): Rect {
     return this.boundingBox.length > 0
       ? this.boundingBox
-      : defaultBoundingBox(this.element, context)
+      : defaultBoundingBox(this.element, context);
   }
 
   protected computeNodeTransformCore(context: Context): Matrix {
-    return context.pdf.unitMatrix
+    return context.pdf.unitMatrix;
   }
 }

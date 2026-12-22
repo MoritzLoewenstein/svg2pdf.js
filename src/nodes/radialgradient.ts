@@ -1,23 +1,24 @@
-import { Gradient } from './gradient'
-import { SvgNode } from './svgnode'
+import { Gradient } from "./gradient";
+import { SvgNode } from "./svgnode";
+import type { Viewport } from "../context/viewport";
 
 export class RadialGradient extends Gradient {
   constructor(element: Element, children: SvgNode[]) {
-    super('radial', element, children)
+    super("radial", element, children);
   }
 
-  getCoordinates(): number[] {
-    const cx = this.element.getAttribute('cx')
-    const cy = this.element.getAttribute('cy')
-    const fx = this.element.getAttribute('fx')
-    const fy = this.element.getAttribute('fy')
+  getCoordinates(units: Viewport): number[] {
+    const cx = this.element.getAttribute("cx");
+    const cy = this.element.getAttribute("cy");
+    const fx = this.element.getAttribute("fx");
+    const fy = this.element.getAttribute("fy");
     return [
-      parseFloat(fx || cx || '0.5'),
-      parseFloat(fy || cy || '0.5'),
+      units.length(fx || cx || "50%", "width"),
+      units.length(fy || cy || "50%", "height"),
       0,
-      parseFloat(cx || '0.5'),
-      parseFloat(cy || '0.5'),
-      parseFloat(this.element.getAttribute('r') || '0.5')
-    ]
+      units.length(cx || "50%", "width"),
+      units.length(cy || "50%", "height"),
+      units.length(this.element.getAttribute("r") || "50%", "radius"),
+    ];
   }
 }

@@ -1,14 +1,14 @@
-import { Context } from '../context/context'
-import { defaultBoundingBox } from '../utils/bbox'
-import { getAttribute, nodeIs, svgNodeIsVisible } from '../utils/node'
-import { GraphicsNode } from './graphicsnode'
-import { Matrix } from 'jspdf'
-import { computeViewBoxTransform } from '../utils/transform'
-import { parseFloats } from '../utils/parsing'
-import { SvgNode } from './svgnode'
-import { Symbol } from './symbol'
-import { Viewport } from '../context/viewport'
-import { AttributeState } from '../context/attributestate'
+import { Context } from "../context/context";
+import { defaultBoundingBox } from "../utils/bbox";
+import { getAttribute, nodeIs, svgNodeIsVisible } from "../utils/node";
+import { GraphicsNode } from "./graphicsnode";
+import type { Matrix } from "@moritzloewenstein/jspdf";
+import { computeViewBoxTransform } from "../utils/transform";
+import { parseFloats } from "../utils/parsing";
+import { SvgNode } from "./svgnode";
+import { Symbol } from "./symbol";
+import { Viewport } from "../context/viewport";
+import { AttributeState } from "../context/attributestate";
 
 /**
  * Draws the element referenced by a use node, makes use of pdf's XObjects/FormObjects so nodes are only written once
@@ -16,113 +16,149 @@ import { AttributeState } from '../context/attributestate'
  */
 export class Use extends GraphicsNode {
   protected async renderCore(context: Context): Promise<void> {
-    const pf = parseFloat
+    const pf = parseFloat;
 
-    const url = this.element.getAttribute('href') || this.element.getAttribute('xlink:href')
-    // just in case someone has the idea to use empty use-tags, wtf???
-    if (!url) return
+    const url =
+      this.element.getAttribute("href") ||
+      this.element.getAttribute("xlink:href");
+    if (!url?.startsWith("#")) return;
 
     // get the size of the referenced form object (to apply the correct scaling)
-    const id = url.substring(1)
-    const refNode = context.refsHandler.get(id)
+    const id = url.substring(1);
+    const refNode = context.refsHandler.get(id);
+    if (!refNode) return;
     const refNodeOpensViewport =
-      nodeIs(refNode.element, 'symbol,svg') && refNode.element.hasAttribute('viewBox')
+      nodeIs(refNode.element, "symbol,svg") &&
+      refNode.element.hasAttribute("viewBox");
 
     // scale and position it right
-    let x = pf(getAttribute(this.element, context.styleSheets, 'x') || '0')
-    let y = pf(getAttribute(this.element, context.styleSheets, 'y') || '0')
+    let x = pf(getAttribute(this.element, context.styleSheets, "x") || "0");
+    let y = pf(getAttribute(this.element, context.styleSheets, "y") || "0");
 
     //  calculate the transformation matrix
-    let width: number | undefined = undefined
-    let height: number | undefined = undefined
-    let t: Matrix
+    let width: number | undefined = undefined;
+    let height: number | undefined = undefined;
+    let t: Matrix;
     if (refNodeOpensViewport) {
       //  <use> inherits width/height only to svg/symbol
       // if there is no viewBox attribute, width/height don't have an effect
 
       // in theory, the default value for width/height is 100%, but we currently don't support this
       width = pf(
-        getAttribute(this.element, context.styleSheets, 'width') ||
-          getAttribute(refNode.element, context.styleSheets, 'width') ||
-          '0'
-      )
+        getAttribute(this.element, context.styleSheets, "width") ||
+          getAttribute(refNode.element, context.styleSheets, "width") ||
+          "0",
+      );
       height = pf(
-        getAttribute(this.element, context.styleSheets, 'height') ||
-          getAttribute(refNode.element, context.styleSheets, 'height') ||
-          '0'
-      )
+        getAttribute(this.element, context.styleSheets, "height") ||
+          getAttribute(refNode.element, context.styleSheets, "height") ||
+          "0",
+      );
       //  accumulate x/y to calculate the viewBox transform
-      x += pf(getAttribute(refNode.element, context.styleSheets, 'x') || '0')
-      y += pf(getAttribute(refNode.element, context.styleSheets, 'y') || '0')
+      x += pf(getAttribute(refNode.element, context.styleSheets, "x") || "0");
+      y += pf(getAttribute(refNode.element, context.styleSheets, "y") || "0");
 
-      const viewBox = parseFloats(refNode.element.getAttribute('viewBox')!)
-      t = computeViewBoxTransform(refNode.element, viewBox, x, y, width, height, context)
+      const viewBox = parseFloats(refNode.element.getAttribute("viewBox")!);
+      t = computeViewBoxTransform(
+        refNode.element,
+        viewBox,
+        x,
+        y,
+        width,
+        height,
+        context,
+      );
     } else {
-      t = context.pdf.Matrix(1, 0, 0, 1, x, y)
+      t = context.pdf.Matrix(1, 0, 0, 1, x, y);
     }
 
-    const contextColors = AttributeState.getContextColors(context, true)
+    const contextColors = AttributeState.getContextColors(context, true);
     const refContext = new Context(context.pdf, {
       refsHandler: context.refsHandler,
       styleSheets: context.styleSheets,
       withinUse: true,
-      viewport: refNodeOpensViewport ? new Viewport(width!, height!) : context.viewport,
+      viewport: refNodeOpensViewport
+        ? new Viewport(width!, height!)
+        : context.viewport,
       svg2pdfParameters: context.svg2pdfParameters,
       textMeasure: context.textMeasure,
-      attributeState: Object.assign(AttributeState.default(), contextColors)
-    })
+      attributeState: Object.assign(AttributeState.default(), contextColors),
+    });
 
-    await context.refsHandler.getRendered(id, contextColors, node =>
-      Use.renderReferencedNode(node, id, refContext)
-    )
+    await context.refsHandler.getRendered(id, contextColors, (node) =>
+      Use.renderReferencedNode(node, id, refContext),
+    );
 
-    context.pdf.saveGraphicsState()
-    context.pdf.setCurrentTransformationMatrix(context.transform)
+    context.pdf.saveGraphicsState();
+    try {
+      context.pdf.setCurrentTransformationMatrix(context.transform);
 
-    //  apply the bbox (i.e. clip) if needed
-    if (
-      refNodeOpensViewport &&
-      getAttribute(refNode.element, context.styleSheets, 'overflow') !== 'visible'
-    ) {
-      context.pdf.rect(x, y, width!, height!)
-      context.pdf.clip().discardPath()
+      //  apply the bbox (i.e. clip) if needed
+      if (
+        refNodeOpensViewport &&
+        getAttribute(refNode.element, context.styleSheets, "overflow") !==
+          "visible"
+      ) {
+        context.pdf.rect(x, y, width!, height!);
+        context.pdf.clip().discardPath();
+      }
+
+      context.pdf.doFormObject(
+        context.refsHandler.generateKey(id, contextColors),
+        t,
+      );
+    } finally {
+      context.pdf.restoreGraphicsState();
     }
-
-    context.pdf.doFormObject(context.refsHandler.generateKey(id, contextColors), t)
-    context.pdf.restoreGraphicsState()
   }
 
   private static async renderReferencedNode(
     node: SvgNode,
     id: string,
-    refContext: Context
+    refContext: Context,
   ): Promise<void> {
-    let bBox = node.getBoundingBox(refContext)
+    let bBox = node.getBoundingBox(refContext);
 
     // The content of a PDF form object is implicitly clipped at its /BBox property.
     // SVG, however, applies its clip rect at the <use> attribute, which may modify it.
     // So, make the bBox a lot larger than it needs to be and hope any thick strokes are
     // still within.
-    bBox = [bBox[0] - 0.5 * bBox[2], bBox[1] - 0.5 * bBox[3], bBox[2] * 2, bBox[3] * 2]
+    bBox = [
+      bBox[0] - 0.5 * bBox[2],
+      bBox[1] - 0.5 * bBox[3],
+      bBox[2] * 2,
+      bBox[3] * 2,
+    ];
 
-    refContext.pdf.beginFormObject(bBox[0], bBox[1], bBox[2], bBox[3], refContext.pdf.unitMatrix)
-    if (node instanceof Symbol) {
-      await node.apply(refContext)
-    } else {
-      await node.render(refContext)
+    refContext.pdf.beginFormObject(
+      bBox[0],
+      bBox[1],
+      bBox[2],
+      bBox[3],
+      refContext.pdf.unitMatrix,
+    );
+    try {
+      if (node instanceof Symbol) {
+        await node.apply(refContext);
+      } else {
+        await node.render(refContext);
+      }
+    } finally {
+      refContext.pdf.endFormObject(
+        refContext.refsHandler.generateKey(id, refContext.attributeState),
+      );
     }
-    refContext.pdf.endFormObject(refContext.refsHandler.generateKey(id, refContext.attributeState))
   }
 
   protected getBoundingBoxCore(context: Context): number[] {
-    return defaultBoundingBox(this.element, context)
+    return defaultBoundingBox(this.element, context);
   }
 
   isVisible(parentVisible: boolean, context: Context): boolean {
-    return svgNodeIsVisible(this, parentVisible, context)
+    return svgNodeIsVisible(this, parentVisible, context);
   }
 
   protected computeNodeTransformCore(context: Context): Matrix {
-    return context.pdf.unitMatrix
+    return context.pdf.unitMatrix;
   }
 }

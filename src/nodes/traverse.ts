@@ -1,64 +1,67 @@
-import { Context } from '../context/context'
-import { Path } from '../utils/path'
-import { svgNodeIsVisible } from '../utils/node'
-import { GeometryNode } from './geometrynode'
-import { SvgNode } from './svgnode'
-import { parseFloats } from '../utils/parsing'
-import { Point } from '../utils/geometry'
-import { Matrix } from 'jspdf'
+import { Context } from "../context/context";
+import { Path } from "../utils/path";
+import { svgNodeIsVisible } from "../utils/node";
+import { GeometryNode } from "./geometrynode";
+import { SvgNode } from "./svgnode";
+import { parseFloats } from "../utils/parsing";
+import { Point } from "../utils/geometry";
+import type { Matrix } from "@moritzloewenstein/jspdf";
 
 export abstract class Traverse extends GeometryNode {
-  private readonly closed: boolean
+  private readonly closed: boolean;
 
   protected constructor(closed: boolean, node: Element, children: SvgNode[]) {
-    super(true, node, children)
-    this.closed = closed
+    super(true, node, children);
+    this.closed = closed;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   protected getPath(context: Context): Path | null {
-    if (!this.element.hasAttribute('points') || this.element.getAttribute('points') === '') {
-      return null
+    if (
+      !this.element.hasAttribute("points") ||
+      this.element.getAttribute("points") === ""
+    ) {
+      return null;
     }
 
-    // @ts-ignore
-    const points = Traverse.parsePointsString(this.element.getAttribute('points'))
+    const points = Traverse.parsePointsString(
+      this.element.getAttribute("points")!,
+    );
 
-    const path = new Path()
+    const path = new Path();
 
     if (points.length < 1) {
-      return path
+      return path;
     }
 
-    path.moveTo(points[0][0], points[0][1])
+    path.moveTo(points[0][0], points[0][1]);
 
     for (let i = 1; i < points.length; i++) {
-      path.lineTo(points[i][0], points[i][1])
+      path.lineTo(points[i][0], points[i][1]);
     }
 
     if (this.closed) {
-      path.close()
+      path.close();
     }
 
-    return path
+    return path;
   }
 
   isVisible(parentVisible: boolean, context: Context): boolean {
-    return svgNodeIsVisible(this, parentVisible, context)
+    return svgNodeIsVisible(this, parentVisible, context);
   }
 
   protected computeNodeTransformCore(context: Context): Matrix {
-    return context.pdf.unitMatrix
+    return context.pdf.unitMatrix;
   }
 
   static parsePointsString(string: string): Point[] {
-    const floats = parseFloats(string)
-    const result = []
+    const floats = parseFloats(string);
+    const result = [];
     for (let i = 0; i < floats.length - 1; i += 2) {
-      const x = floats[i]
-      const y = floats[i + 1]
-      result.push([x, y])
+      const x = floats[i];
+      const y = floats[i + 1];
+      result.push([x, y]);
     }
-    return result
+    return result;
   }
 }

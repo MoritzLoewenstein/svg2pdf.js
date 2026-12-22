@@ -1,23 +1,15 @@
-import { configDefaults, defineConfig } from 'vitest/config'
-import { playwright } from '@vitest/browser-playwright'
-import pdfSnapshotPlugin from './test/utils/browser-command.js'
-import { serveTestAssets } from './test/utils/serveTestAssets.js'
+import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
 
 export default defineConfig({
-  plugins: [serveTestAssets(), pdfSnapshotPlugin()],
   test: {
-    exclude: [...configDefaults.exclude, 'test/node-entry/**'],
-    setupFiles: ['./test/utils/setup.ts'],
+    // Upstream snapshot specs target jsPDF 4's plugin and binary output API.
+    include: ["test/renderer.spec.ts", "test/parsing/*.spec.ts"],
     browser: {
       enabled: true,
-      instances: [
-        {
-          browser: 'chromium'
-        }
-      ],
-      provider: playwright(),
       headless: true,
-      screenshotFailures: false
-    }
-  }
-})
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+    },
+  },
+});

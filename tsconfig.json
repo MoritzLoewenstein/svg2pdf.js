@@ -1,23 +1,17 @@
 {
   "compilerOptions": {
     "strict": true,
-    "noImplicitAny": true,
-    "module": "es6",
-    "target": "es5",
-    "allowJs": true,
-    "allowSyntheticDefaultImports": true,
+    "target": "es2022",
+    "module": "esnext",
     "moduleResolution": "bundler",
-    "allowImportingTsExtensions": false,
-    "lib": ["dom", "es2017"],
-    "sourceMap": true,
+    "lib": ["es2022", "esnext.typedarrays", "dom", "dom.iterable"],
+    "types": [],
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmitOnError": true,
     "skipLibCheck": true
   },
-  "include": [
-    "src/**/*.ts",
-    "./node_modules/svgpath/index.d.ts",
-    "./node_modules/specificity/specificity.d.ts",
-    "./typings/**/*.ts",
-    "types.d.ts",
-    "test/**/*.ts"
-  ]
+  "include": ["src"]
 }
