@@ -1,0 +1,75 @@
+name: Continuous Integration for svg2pdf.js
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm test
+      - run: npm pack --ignore-scripts
+      - name: Import the tested tarball without a jsPDF runtime
+        run: |
+          package=$(realpath ./*.tgz)
+          cd "$(mktemp -d)"
+          npm init -y
+          npm install --ignore-scripts --omit=peer --omit=optional "$package"
+          node --input-type=module -e 'import { svg2pdf } from "@moritzloewenstein/svg2pdf"; import assert from "node:assert/strict"; assert.equal(typeof svg2pdf, "function")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  publish:
+    needs: test
+    if: github.repository == 'MoritzLoewenstein/svg2pdf.js' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: npm
+    concurrency: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-package
+      - name: Check the tested package version on npm
+        id: registry
+        run: |
+          tar -xOf ./*.tgz package/package.json > manifest.json
+          test "$(jq -r .name manifest.json)" = '@moritzloewenstein/svg2pdf'
+          version=$(jq -r .version manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          status=$(curl -sS --max-time 30 --retry 2 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@moritzloewenstein%2Fsvg2pdf/$version")
+          case "$status" in
+            200) echo "Version $version is already published; skipping." ;;
+            404) echo "unpublished=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::npm registry returned HTTP $status"; exit 1 ;;
+          esac
+      - name: Bootstrap the first release with a granular npm token
+        if: steps.registry.outputs.unpublished == '3.0.0'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/bootstrap.npmrc
+        run: |
+          : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN in the npm environment for the first release}"
+          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          npm publish ./*.tgz --access public --ignore-scripts --provenance
+      - name: Publish subsequent releases with npm trusted publishing
+        if: steps.registry.outputs.unpublished != '' && steps.registry.outputs.unpublished != '3.0.0'
+        run: npm publish ./*.tgz --access public --ignore-scripts --provenance

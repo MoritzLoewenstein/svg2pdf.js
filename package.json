@@ -3,7 +3,14 @@
   "version": "3.0.0",
   "description": "Render SVG into an existing jsPDF document as vector graphics and text",
   "license": "MIT",
-  "repository": "github:MoritzLoewenstein/svg2pdf.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MoritzLoewenstein/svg2pdf.js.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
