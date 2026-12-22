@@ -61,15 +61,6 @@ jobs:
             404) echo "unpublished=$version" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::npm registry returned HTTP $status"; exit 1 ;;
           esac
-      - name: Bootstrap the first release with a granular npm token
-        if: steps.registry.outputs.unpublished == '3.0.0'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/bootstrap.npmrc
-        run: |
-          : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN in the npm environment for the first release}"
-          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
-          npm publish ./*.tgz --access public --ignore-scripts --provenance
-      - name: Publish subsequent releases with npm trusted publishing
-        if: steps.registry.outputs.unpublished != '' && steps.registry.outputs.unpublished != '3.0.0'
+      - name: Publish with npm trusted publishing
+        if: steps.registry.outputs.unpublished != ''
         run: npm publish ./*.tgz --access public --ignore-scripts --provenance

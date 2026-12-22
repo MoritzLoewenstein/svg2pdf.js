@@ -1,6 +1,6 @@
 {
   "name": "@moritzloewenstein/svg2pdf",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Render SVG into an existing jsPDF document as vector graphics and text",
   "license": "MIT",
   "repository": {
